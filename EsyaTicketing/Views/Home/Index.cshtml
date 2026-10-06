@@ -1,0 +1,376 @@
+@model DashboardVm
+@{
+    ViewData["Title"] = "Dashboard";
+    var f = Model.Filter;
+    var initialTab = f.Tab ?? "overview";
+    var tabs = new (string Key, string Label)[]
+    {
+        ("overview", "Overview"), ("aging", "Pendency & Aging"), ("closure", "Closure Status"),
+        ("types", "Bugs / Issues / Dev / CR"), ("ecd", "Expected Closure"), ("queues", "Work Queues")
+    };
+    var headline = Model.TypeRows.Where(r => TicketTypes.Headline.Contains(r.Type)).ToList();
+    var others = Model.TypeRows.Where(r => !TicketTypes.Headline.Contains(r.Type)).ToList();
+}
+
+@section Tabs {
+    <div class="tabs" role="tablist" aria-label="Dashboard sections">
+        @foreach (var t in tabs)
+        {
+            <button type="button" class="tab @(t.Key == initialTab ? "active" : "")" role="tab" data-tab="@t.Key"
+                    aria-selected="@(t.Key == initialTab ? "true" : "false")">@t.Label</button>
+        }
+    </div>
+}
+
+<form class="filters card" method="get" asp-controller="Home" asp-action="Index" data-tabform>
+    <input type="hidden" name="tab" value="@initialTab" data-tabfield />
+    @if (Model.IsEsyasoft)
+    {
+        <label>Client
+            <select name="clientId">
+                <option value="">All clients</option>
+                @foreach (var c in Model.Clients) { <option value="@c.Id" selected="@(f.ClientId == c.Id)">@c.Name</option> }
+            </select>
+        </label>
+    }
+    <label>Product
+        <select name="productId">
+            <option value="">All products</option>
+            @foreach (var p in Model.Products) { <option value="@p.Id" selected="@(f.ProductId == p.Id)">@p.Name</option> }
+        </select>
+    </label>
+    <label>Raised from <input type="date" name="from" value="@f.From?.ToString("yyyy-MM-dd")" /></label>
+    <label>to <input type="date" name="to" value="@f.To?.ToString("yyyy-MM-dd")" /></label>
+    <button class="btn btn-primary" type="submit">Apply</button>
+    <a class="btn" asp-controller="Home" asp-action="Index">Reset</a>
+    <a class="btn btn-accent push-right" asp-controller="Tickets" asp-action="Create">@Icons.Svg("plus") Raise Ticket</a>
+</form>
+
+@* =============================================================== OVERVIEW *@
+<section class="tab-panel" data-panel="overview" @(initialTab == "overview" ? "" : "hidden")>
+    <div class="grid g-overview">
+        <div class="card">
+            <h2 class="card-title">Ticket Information</h2>
+            <ul class="info-list">
+                @foreach (var row in Model.Info)
+                {
+                    <li>
+                        <div class="info-label">@row.Label</div>
+                        <div class="info-main">
+                            <span class="info-ico t-@row.Tone">@Icons.Svg(row.Icon)</span>
+                            <a class="info-count" asp-controller="Tickets" asp-action="Index" asp-route-view="@(row.View == "all" ? null : row.View)">@Fmt.Num(row.Count)</a>
+                            <span class="pill t-@row.Tone">@Fmt.Pct(row.Pct)</span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        <div class="card">
+            <div class="chart-head">
+                <span class="legend-item"><i class="t-blue swatch"></i>Tickets Raised</span>
+                <span class="muted">Last 10 days</span>
+            </div>
+            <partial name="_BarChart" model="new BarChartVm(Model.Daily, Model.DailyAvg)" />
+        </div>
+
+        <div class="card">
+            <h2 class="card-title sm">@Model.HealthTitle</h2>
+            <partial name="_Gauge" model="Model.Health" />
+        </div>
+    </div>
+
+    <div class="grid g-three">
+        <div class="card">
+            <h2 class="card-title">Ticket Type View</h2>
+            <table class="list-table">
+                <thead><tr><th>Type</th><th class="num">Total</th><th class="num">Open</th></tr></thead>
+                <tbody>
+                @foreach (var r in headline.Concat(new[] { new TypeRow(TicketType.ServiceRequest, others.Sum(o => o.Total), others.Sum(o => o.Open), others.Sum(o => o.Resolved), others.Sum(o => o.Closed), 0, 0) }))
+                {
+                    var isOther = !TicketTypes.Headline.Contains(r.Type);
+                    <tr>
+                        <td>
+                            <span class="round-ico">@Icons.Svg(isOther ? "grid" : Icons.ForType(r.Type))</span>
+                            @if (isOther) { <span>Service / Query / Data / Security</span> }
+                            else { <a asp-controller="Tickets" asp-action="Index" asp-route-type="@r.Type">@Fmt.Label(r.Type)</a> }
+                        </td>
+                        <td class="num">@Fmt.Num(r.Total)</td>
+                        <td class="num"><span class="pill t-yellow">@Fmt.Num(r.Open)</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">Raised vs Resolved</h2>
+            <partial name="_LineChart" model="new LineChartVm(Model.TrendLabels, Model.Trend)" />
+        </div>
+
+        <div class="card">
+            <h2 class="card-title sm">Closure Status</h2>
+            <partial name="_Gauge" model="Model.ClosureGauge" />
+        </div>
+    </div>
+</section>
+
+@* =============================================================== PENDENCY & AGING *@
+<section class="tab-panel" data-panel="aging" @(initialTab == "aging" ? "" : "hidden")>
+    <div class="kpi-row">
+        @foreach (var k in Model.AgingKpis)
+        {
+            <a class="kpi t-@k.Tone" asp-controller="Tickets" asp-action="Index" asp-route-view="@k.View" asp-route-ageMin="@k.AgeMin" asp-route-ageMax="@k.AgeMax">
+                <span class="kpi-label">@k.Label</span>
+                <span class="kpi-value">@k.Value</span>
+                <span class="kpi-hint">@k.Hint</span>
+            </a>
+        }
+    </div>
+
+    <div class="grid g-two">
+        <div class="card">
+            <h2 class="card-title caps">Pending tickets by age</h2>
+            <partial name="_BarChart" model="new BarChartVm(Model.Buckets.Select((b, i) => new BarPoint(b.Label, Model.BucketCounts[i])).ToList(), null)" />
+        </div>
+
+        <div class="card">
+            <h2 class="card-title caps">Age × category</h2>
+            <table class="cat-table">
+                <thead>
+                    <tr><th>Age</th>@foreach (var c in Model.AgingTypeColumns) { <th>@c</th> }<th>Total</th></tr>
+                </thead>
+                <tbody>
+                @for (var i = 0; i < Model.AgingByType.Count; i++)
+                {
+                    var row = Model.AgingByType[i];
+                    var b = Model.Buckets[i];
+                    <tr>
+                        <td>@row.Label</td>
+                        @for (var c = 0; c < row.Cells.Length; c++)
+                        {
+                            <td>
+                                @if (c < TicketTypes.Headline.Length)
+                                {
+                                    <a class="pill @(c switch { 0 => "t-red", 1 => "t-yellow", 2 => "t-blue", _ => "t-green" })" asp-controller="Tickets" asp-action="Index"
+                                       asp-route-view="open" asp-route-type="@TicketTypes.Headline[c]" asp-route-ageMin="@b.Min" asp-route-ageMax="@b.Max">@Fmt.Num(row.Cells[c])</a>
+                                }
+                                else
+                                {
+                                    <span class="pill t-grey">@Fmt.Num(row.Cells[c])</span>
+                                }
+                            </td>
+                        }
+                        <td><a class="pill t-navy" asp-controller="Tickets" asp-action="Index" asp-route-view="open" asp-route-ageMin="@b.Min" asp-route-ageMax="@b.Max">@Fmt.Num(row.Total)</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid g-one">
+        <div class="card">
+            <h2 class="card-title caps">Pendency by product</h2>
+            @await Html.PartialAsync("_AgingMatrix", new AgingMatrixVm(Model.Buckets, Model.AgingByProduct, "Product"))
+        </div>
+        @if (Model.IsEsyasoft)
+        {
+            <div class="card">
+                <h2 class="card-title caps">Pendency by client</h2>
+                @await Html.PartialAsync("_AgingMatrix", new AgingMatrixVm(Model.Buckets, Model.AgingByClient, "Client"))
+            </div>
+            <div class="card">
+                <h2 class="card-title caps">Pendency by engineer</h2>
+                @await Html.PartialAsync("_AgingMatrix", new AgingMatrixVm(Model.Buckets, Model.AgingByAssignee, "Engineer"))
+            </div>
+        }
+    </div>
+</section>
+
+@* =============================================================== CLOSURE STATUS *@
+<section class="tab-panel" data-panel="closure" @(initialTab == "closure" ? "" : "hidden")>
+    <div class="kpi-row">
+        @foreach (var k in Model.ClosureKpis)
+        {
+            if (k.View is null)
+            {
+                <div class="kpi t-@k.Tone"><span class="kpi-label">@k.Label</span><span class="kpi-value">@k.Value</span><span class="kpi-hint">@k.Hint</span></div>
+            }
+            else
+            {
+                <a class="kpi t-@k.Tone" asp-controller="Tickets" asp-action="Index" asp-route-view="@k.View">
+                    <span class="kpi-label">@k.Label</span><span class="kpi-value">@k.Value</span><span class="kpi-hint">@k.Hint</span>
+                </a>
+            }
+        }
+    </div>
+    <div class="grid g-two-even">
+        <div class="card">
+            <h2 class="card-title caps">Closure status</h2>
+            <partial name="_Gauge" model="Model.ClosureGauge" />
+        </div>
+        <div class="card">
+            <h2 class="card-title caps">Closure performance</h2>
+            <div class="mlines">
+                @foreach (var line in Model.ClosureLines) { <partial name="_MetricLine" model="line" /> }
+            </div>
+        </div>
+    </div>
+</section>
+
+@* =============================================================== TYPES *@
+<section class="tab-panel" data-panel="types" @(initialTab == "types" ? "" : "hidden")>
+    <div class="kpi-row kpi-4">
+        @foreach (var r in headline)
+        {
+            var tone = r.Type switch { TicketType.Bug => "red", TicketType.Issue => "yellow", TicketType.NewDevelopment => "blue", _ => "green" };
+            var closureLine = new MetricLine("Closure", r.Resolved + r.Closed, r.Total, tone, null);
+            <div class="type-card t-@tone">
+                <div class="type-head">
+                    <span class="round-ico">@Icons.Svg(Icons.ForType(r.Type))</span>
+                    <a asp-controller="Tickets" asp-action="Index" asp-route-type="@r.Type">Total @Fmt.Label(r.Type)s</a>
+                </div>
+                <div class="type-total">@Fmt.Num(r.Total)</div>
+                <div class="type-pills">
+                    <a class="pill t-yellow" asp-controller="Tickets" asp-action="Index" asp-route-view="open" asp-route-type="@r.Type">Open @Fmt.Num(r.Open)</a>
+                    <span class="pill t-blue">Resolved @Fmt.Num(r.Resolved)</span>
+                    <span class="pill t-green">Closed @Fmt.Num(r.Closed)</span>
+                </div>
+                <partial name="_MetricLine" model="closureLine" />
+            </div>
+        }
+    </div>
+
+    <div class="card">
+        <h2 class="card-title caps">All categories</h2>
+        <div class="table-wrap">
+        <table class="tbl">
+            <thead><tr><th>Category</th><th class="num">Total</th><th class="num">Open</th><th class="num">Resolved</th><th class="num">Closed</th><th class="num">Closure %</th><th class="num">Avg age of open</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.TypeRows)
+            {
+                <tr>
+                    <td><a asp-controller="Tickets" asp-action="Index" asp-route-type="@r.Type">@Fmt.Label(r.Type)</a></td>
+                    <td class="num">@Fmt.Num(r.Total)</td>
+                    <td class="num">@Fmt.Num(r.Open)</td>
+                    <td class="num">@Fmt.Num(r.Resolved)</td>
+                    <td class="num">@Fmt.Num(r.Closed)</td>
+                    <td class="num">@Fmt.Pct(r.ClosurePct)</td>
+                    <td class="num">@Fmt.Days(r.AvgOpenAgeDays)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        </div>
+    </div>
+</section>
+
+@* =============================================================== EXPECTED CLOSURE DATE *@
+<section class="tab-panel" data-panel="ecd" @(initialTab == "ecd" ? "" : "hidden")>
+    <div class="kpi-row">
+        @foreach (var k in Model.EcdKpis)
+        {
+            <a class="kpi t-@k.Tone" asp-controller="Tickets" asp-action="Index" asp-route-view="@k.View">
+                <span class="kpi-label">@k.Label</span><span class="kpi-value">@k.Value</span><span class="kpi-hint">@k.Hint</span>
+            </a>
+        }
+    </div>
+    <div class="grid g-two-even">
+        <div class="card">
+            <h2 class="card-title caps">How often is the expected closure date changed?</h2>
+            <partial name="_BarChart" model="new BarChartVm(Model.EcdDistribution, null)" />
+        </div>
+        <div class="card">
+            <h2 class="card-title caps">Date stability (all tickets)</h2>
+            <partial name="_Gauge" model="Model.EcdGauge" />
+        </div>
+    </div>
+    <div class="grid g-one">
+        <div class="card">
+            <h2 class="card-title caps">Revisions by product</h2>
+            @await Html.PartialAsync("_EcdTable", new EcdTableVm("Product", Model.EcdByProduct))
+        </div>
+        @if (Model.IsEsyasoft)
+        {
+            <div class="card">
+                <h2 class="card-title caps">Revisions by client</h2>
+                @await Html.PartialAsync("_EcdTable", new EcdTableVm("Client", Model.EcdByClient))
+            </div>
+            <div class="card">
+                <h2 class="card-title caps">Revisions by engineer</h2>
+                @await Html.PartialAsync("_EcdTable", new EcdTableVm("Engineer", Model.EcdByEngineer))
+            </div>
+        }
+        <div class="card">
+            <h2 class="card-title caps">Latest changes</h2>
+            @if (Model.RecentEcdChanges.Count == 0)
+            {
+                <p class="empty">No expected closure dates have been revised.</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                <table class="tbl">
+                    <thead><tr><th>Ticket</th><th>From</th><th>To</th><th class="num">Shift</th><th>Reason</th><th>Changed by</th><th>When</th></tr></thead>
+                    <tbody>
+                    @foreach (var c in Model.RecentEcdChanges)
+                    {
+                        <tr>
+                            <td class="nowrap"><a asp-controller="Tickets" asp-action="Details" asp-route-id="@c.TicketId">@c.Ticket.TicketNumber</a></td>
+                            <td class="nowrap">@Fmt.D(c.PreviousDate)</td>
+                            <td class="nowrap">@Fmt.D(c.NewDate)</td>
+                            <td class="num"><span class="pill sm @(c.DaysShift > 0 ? "t-red" : "t-green")">@(c.DaysShift > 0 ? "+" : "")@c.DaysShift d</span></td>
+                            <td class="wrap">@c.Reason</td>
+                            <td class="nowrap">@c.ChangedBy.FullName</td>
+                            <td class="nowrap muted">@Fmt.Age(c.ChangedAt)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+@* =============================================================== QUEUES *@
+<section class="tab-panel" data-panel="queues" @(initialTab == "queues" ? "" : "hidden")>
+    <div class="kpi-row">
+        @foreach (var k in Model.Queues)
+        {
+            <a class="kpi t-@k.Tone" asp-controller="Tickets" asp-action="Index" asp-route-view="@k.View">
+                <span class="kpi-label">@k.Label</span><span class="kpi-value">@k.Value</span><span class="kpi-hint">@k.Hint</span>
+            </a>
+        }
+    </div>
+    <div class="card">
+        <h2 class="card-title caps">Recently updated</h2>
+        @if (Model.Recent.Count == 0)
+        {
+            <p class="empty">No tickets yet. <a asp-controller="Tickets" asp-action="Create">Raise the first one</a>.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Ticket</th>@if (Model.IsEsyasoft) { <th>Client</th> }<th>Product</th><th>Summary</th><th>Priority</th><th>Status</th><th>Updated</th></tr></thead>
+                <tbody>
+                @foreach (var t in Model.Recent)
+                {
+                    <tr>
+                        <td class="nowrap"><a asp-controller="Tickets" asp-action="Details" asp-route-id="@t.Id">@t.TicketNumber</a></td>
+                        @if (Model.IsEsyasoft) { <td>@t.Client.Name</td> }
+                        <td>@t.Product.Name</td>
+                        <td class="wrap">@t.Summary</td>
+                        <td><partial name="_PriorityBadge" model="t.Priority" /></td>
+                        <td><partial name="_StatusBadge" model="t.Status" /></td>
+                        <td class="nowrap muted">@Fmt.Age(t.UpdatedAt)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+        }
+    </div>
+</section>

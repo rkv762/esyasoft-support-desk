@@ -1,0 +1,14 @@
+@model SlaState
+@{
+    var label = Model switch
+    {
+        SlaState.OnTrack => "On track",
+        SlaState.AtRisk => "At risk",
+        SlaState.Breached => "Breached",
+        SlaState.Paused => "Clock paused",
+        SlaState.Met => "Target met",
+        SlaState.Missed => "Target missed",
+        _ => "n/a"
+    };
+}
+<span class="badge sla-@Model.ToString().ToLowerInvariant()">@label</span>

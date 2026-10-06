@@ -1,0 +1,39 @@
+@model Pager<AuditLog>
+@{
+    ViewData["Title"] = "Audit Log";
+    var q = ViewBag.Q as string;
+}
+<div class="page-head"><h1>Audit Log</h1><p class="muted">Append-only record of sign-ins, ticket changes, downloads and admin actions.</p></div>
+<form class="filters card" method="get" asp-action="Audit">
+    <label class="grow">Search<input type="search" name="q" value="@q" placeholder="Action, user, ticket no. or detail" /></label>
+    <button class="btn btn-primary" type="submit">Search</button>
+    <a class="btn" asp-action="Audit">Clear</a>
+</form>
+<div class="card flush">
+    <div class="table-wrap">
+    <table class="tbl">
+        <thead><tr><th>When</th><th>User</th><th>Action</th><th>Entity</th><th>Detail</th><th>IP</th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.Items)
+        {
+            <tr>
+                <td class="nowrap">@Fmt.Dt(a.CreatedAt)</td>
+                <td>@a.UserName</td>
+                <td>@a.Action</td>
+                <td>@a.Entity @a.EntityId</td>
+                <td class="wrap">@a.Detail</td>
+                <td class="muted">@a.IpAddress</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+    <div class="pager">
+        <span class="muted">@Fmt.Num(Model.Total) entries</span>
+        <span class="pager-links">
+            @if (Model.Page > 1) { <a class="btn btn-sm" asp-action="Audit" asp-route-q="@q" asp-route-page="@(Model.Page - 1)">‹ Prev</a> }
+            <span class="pager-cur">Page @Model.Page of @Model.Pages</span>
+            @if (Model.Page < Model.Pages) { <a class="btn btn-sm" asp-action="Audit" asp-route-q="@q" asp-route-page="@(Model.Page + 1)">Next ›</a> }
+        </span>
+    </div>
+</div>

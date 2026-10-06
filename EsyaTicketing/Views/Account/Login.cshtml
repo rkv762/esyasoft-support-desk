@@ -1,0 +1,24 @@
+@model LoginVm
+@{
+    ViewData["Title"] = "Sign in";
+}
+<div class="login-wrap">
+    <div class="login-card card">
+        <img class="login-logo" src="~/img/esyasoft-logo.png" alt="Esyasoft" />
+        <h1>Support Desk</h1>
+        <p class="muted">Raise and track issues for MDMS, HES, O&amp;M, WFM, Consumer Apps and VAPT.</p>
+
+        <form method="post" asp-action="Login" class="stack" autocomplete="on">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div asp-validation-summary="All" class="alert alert-err"></div>
+            <label class="field">Email
+                <input asp-for="Email" type="email" autocomplete="username" required autofocus />
+            </label>
+            <label class="field">Password
+                <input asp-for="Password" type="password" autocomplete="current-password" required />
+            </label>
+            <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+        </form>
+        <p class="muted small">Access is by invitation only. Contact your Esyasoft administrator or your organisation's admin if you need an account.</p>
+    </div>
+</div>

@@ -1,0 +1,42 @@
+@model List<GaugeSeg>
+@{
+    var sum = Model.Sum(s => s.Value);
+    const double cx = 200, cy = 200, outer = 190, inner = 98;
+    double start = 180;
+    var summary = string.Join(", ", Model.Select(s => $"{s.Label}: {s.Value}"));
+}
+<div class="gauge">
+    <svg viewBox="0 0 400 206" role="img" aria-label="@summary">
+        @if (sum == 0)
+        {
+            <path class="t-grey fillc" opacity=".35" d="@ChartMath.GaugeArc(cx, cy, outer, inner, 180, 0)" />
+        }
+        else
+        {
+            foreach (var s in Model)
+            {
+                if (s.Value <= 0) { continue; }
+                var sweep = 180.0 * s.Value / sum;
+                var end = start - sweep;
+                <path class="t-@s.Tone fillc" d="@ChartMath.GaugeArc(cx, cy, outer, inner, start, end)"><title>@s.Label: @s.Value</title></path>
+                start = end;
+            }
+        }
+    </svg>
+    <ul class="rows">
+        @foreach (var s in Model)
+        {
+            <li>
+                <span>@s.Label</span>
+                @if (s.View is not null)
+                {
+                    <a class="pill t-@s.Tone" asp-controller="Tickets" asp-action="Index" asp-route-view="@s.View">@Fmt.Num(s.Value)</a>
+                }
+                else
+                {
+                    <span class="pill t-@s.Tone">@Fmt.Num(s.Value)</span>
+                }
+            </li>
+        }
+    </ul>
+</div>

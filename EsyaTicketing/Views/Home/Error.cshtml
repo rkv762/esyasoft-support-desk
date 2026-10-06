@@ -1,0 +1,12 @@
+@{
+    ViewData["Title"] = "Error";
+    var code = ViewBag.Code ?? 500;
+}
+<div class="login-wrap">
+    <div class="login-card card">
+        <h1>@code</h1>
+        <p class="muted">@ViewBag.Message</p>
+        @if (ViewBag.RequestId is string rid) { <p class="muted small">Reference: @rid</p> }
+        <a class="btn btn-primary" asp-controller="Home" asp-action="Index">Back to dashboard</a>
+    </div>
+</div>

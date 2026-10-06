@@ -1,0 +1,22 @@
+@model List<Product>
+@{
+    ViewData["Title"] = "Products & Modules";
+}
+<div class="page-head"><h1>Products &amp; Modules</h1></div>
+<div class="grid g-cards">
+    @foreach (var p in Model)
+    {
+        <div class="card">
+            <h2 class="card-title sm">@p.Name <small class="muted">@p.Code</small></h2>
+            <p class="muted small">@p.Description</p>
+            <ul class="chips">
+                @foreach (var m in p.Modules) { <li>@m.Name</li> }
+            </ul>
+            <form method="post" asp-action="AddModule" class="inline-form">
+                <input type="hidden" name="productId" value="@p.Id" />
+                <input name="name" maxlength="100" placeholder="New module…" aria-label="New module name for @p.Name" required />
+                <button class="btn btn-sm" type="submit">Add</button>
+            </form>
+        </div>
+    }
+</div>

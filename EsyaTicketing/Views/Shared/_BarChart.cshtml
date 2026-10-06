@@ -1,0 +1,43 @@
+@model BarChartVm
+@{
+    const double W = 900, H = 340, L = 70, Rm = 95, T = 26, B = 44;
+    var pw = W - L - Rm;
+    var ph = H - T - B;
+    var bars = Model.Bars;
+    var maxVal = Math.Max(bars.Count == 0 ? 0 : bars.Max(b => b.Value), Model.Avg ?? 0);
+    var (niceMax, step) = ChartMath.NiceScale(Math.Max(maxVal, 1));
+    var tickCount = (int)Math.Round(niceMax / step);
+    var slot = bars.Count == 0 ? pw : pw / bars.Count;
+    var bw = slot * 0.66;
+    double Y(double v) => T + ph - v / niceMax * ph;
+    var summary = string.Join(", ", bars.Select(b => $"{b.Label}: {b.Value}"));
+}
+<svg class="chart" viewBox="0 0 @W @H" role="img" aria-label="@summary">
+    @for (var i = 0; i <= tickCount; i++)
+    {
+        var v = i * step;
+        <line class="gl" x1="@ChartMath.N(L)" x2="@ChartMath.N(L + pw)" y1="@ChartMath.N(Y(v))" y2="@ChartMath.N(Y(v))" />
+        @Html.Raw(ChartMath.Text("axis", L - 10, Y(v) + 4, v.ToString("N0"), "end"))
+    }
+    <line class="axisline" x1="@ChartMath.N(L)" x2="@ChartMath.N(L)" y1="@ChartMath.N(T)" y2="@ChartMath.N(T + ph)" />
+    @for (var i = 0; i < bars.Count; i++)
+    {
+        var b = bars[i];
+        var x = L + i * slot + (slot - bw) / 2;
+        var h = b.Value / niceMax * ph;
+        <rect class="t-blue fillc bar" x="@ChartMath.N(x)" y="@ChartMath.N(T + ph - h)" width="@ChartMath.N(bw)" height="@ChartMath.N(Math.Max(h, 0))" rx="2"><title>@b.Label: @b.Value</title></rect>
+        @if (b.Value > 0)
+        {
+            @Html.Raw(ChartMath.Text("barval", x + bw / 2, T + ph - h - 6, b.Value.ToString(), "middle"))
+        }
+        @Html.Raw(ChartMath.Text("axis", x + bw / 2, T + ph + 22, b.Label, "middle"))
+    }
+    @if (Model.Avg is double avg)
+    {
+        var ay = Y(avg);
+        <line class="avgline" x1="@ChartMath.N(L)" x2="@ChartMath.N(L + pw)" y1="@ChartMath.N(ay)" y2="@ChartMath.N(ay)" />
+        <circle class="avgdot" cx="@ChartMath.N(L)" cy="@ChartMath.N(ay)" r="4.5" />
+        <polygon class="avgdot" points="@ChartMath.N(L + pw + 10),@ChartMath.N(ay) @ChartMath.N(L + pw - 6),@ChartMath.N(ay - 6) @ChartMath.N(L + pw - 6),@ChartMath.N(ay + 6)" />
+        @Html.Raw(ChartMath.Text("axis", L + pw + 16, ay + 4, "avg " + avg.ToString("0.#")))
+    }
+</svg>

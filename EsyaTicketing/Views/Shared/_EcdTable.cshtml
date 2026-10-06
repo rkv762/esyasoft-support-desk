@@ -1,0 +1,28 @@
+@model EcdTableVm
+@if (Model.Rows.Count == 0)
+{
+    <p class="empty">Nothing to show for the selected filters.</p>
+}
+else
+{
+    <div class="table-wrap">
+    <table class="cat-table">
+        <thead>
+            <tr><th>@Model.FirstColumn</th><th>Tickets</th><th>Date revised</th><th>% revised</th><th>Revisions</th><th>Days slipped</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var r in Model.Rows)
+        {
+            <tr>
+                <td>@r.Label</td>
+                <td>@Fmt.Num(r.Tickets)</td>
+                <td><span class="pill @(r.Revised == 0 ? "t-grey dim" : "t-orange")">@Fmt.Num(r.Revised)</span></td>
+                <td>@Fmt.Pct(r.Tickets == 0 ? 0 : Math.Round(r.Revised * 100.0 / r.Tickets, 1))</td>
+                <td>@Fmt.Num(r.Revisions)</td>
+                <td><span class="pill @(r.SlipDays == 0 ? "t-grey dim" : "t-red")">@r.SlipDays d</span></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+}

@@ -1,0 +1,322 @@
+@model TicketDetailsVm
+@{
+    var t = Model.Ticket;
+    ViewData["Title"] = t.TicketNumber;
+    var isEsy = User.IsInRole(Roles.SupportEngineer) || User.IsInRole(Roles.ProductOwner) || User.IsInRole(Roles.EsyAdmin);
+    var now = DateTime.UtcNow;
+}
+<div class="page-head">
+    <div>
+        <a class="back" asp-action="Index">‹ All tickets</a>
+        <h1><span class="mono">@t.TicketNumber</span> · @t.Summary</h1>
+        <div class="badge-row">
+            <partial name="_StatusBadge" model="t.Status" />
+            <partial name="_PriorityBadge" model="t.Priority" />
+            @if (isEsy) { <partial name="_SlaBadge" model="Model.Sla" /> }
+            <span class="badge neutral">@Fmt.Label(t.Type)</span>
+            <span class="badge neutral">@t.Product.Name@(t.Module is null ? "" : " · " + t.Module.Name)</span>
+            @if (t.IsRestricted) { <span class="badge neutral">@Icons.Svg("lock", "ico ico-sm") Restricted</span> }
+        </div>
+    </div>
+</div>
+
+<div class="detail-grid">
+    <div class="detail-main">
+        <div class="card">
+            <h2 class="card-title sm caps">Description</h2>
+            <div class="prose">@t.Description</div>
+            @if (!string.IsNullOrWhiteSpace(t.StepsToReproduce)) { <h3 class="mini">Steps to reproduce</h3><div class="prose">@t.StepsToReproduce</div> }
+            @if (!string.IsNullOrWhiteSpace(t.ExpectedResult)) { <h3 class="mini">Expected result</h3><div class="prose">@t.ExpectedResult</div> }
+            @if (!string.IsNullOrWhiteSpace(t.ActualResult)) { <h3 class="mini">Actual result</h3><div class="prose">@t.ActualResult</div> }
+
+            @if (Model.Extra.Count > 0)
+            {
+                <h3 class="mini">@t.Product.Name details</h3>
+                <dl class="dl">
+                    @foreach (var (label, value) in Model.Extra) { <dt>@label</dt><dd>@value</dd> }
+                </dl>
+            }
+            @if (Model.Attachments.Count > 0)
+            {
+                <h3 class="mini">Attachments</h3>
+                <ul class="filelist">
+                    @foreach (var a in Model.Attachments)
+                    {
+                        <li>@Icons.Svg("clip", "ico ico-sm") <a asp-action="Download" asp-route-id="@a.Id">@a.FileName</a> <small class="muted">@Fmt.Size(a.SizeBytes)</small></li>
+                    }
+                </ul>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(t.ResolutionSummary))
+        {
+            <div class="card resolution">
+                <h2 class="card-title sm caps">Resolution</h2>
+                <div class="prose">@t.ResolutionSummary</div>
+                <dl class="dl">
+                    @if (t.RootCause is not null) { <dt>Root cause</dt><dd>@Fmt.Label(t.RootCause.Value)</dd> }
+                    @if (t.ResolutionType is not null) { <dt>Resolution type</dt><dd>@Fmt.Label(t.ResolutionType.Value)</dd> }
+                    @if (!string.IsNullOrWhiteSpace(t.FixedInVersion)) { <dt>Fixed in</dt><dd>@t.FixedInVersion</dd> }
+                    @if (t.ResolvedAt is not null) { <dt>Resolved on</dt><dd>@Fmt.Dt(t.ResolvedAt)</dd> }
+                </dl>
+            </div>
+        }
+
+        <div class="card">
+            <h2 class="card-title sm caps">Activity</h2>
+            <ol class="timeline">
+                @foreach (var item in Model.Timeline)
+                {
+                    if (item.Kind == "event")
+                    {
+                        <li class="tl-event"><span class="tl-dot"></span><span>@item.Text</span> <small class="muted">· @Fmt.Dt(item.When)</small></li>
+                    }
+                    else
+                    {
+                        <li class="tl-comment @(item.Internal ? "internal" : "")">
+                            <span class="avatar sm @(item.WhoIsEsyasoft ? "esy" : "")" aria-hidden="true">@Fmt.Initials(item.Who)</span>
+                            <div class="tl-body">
+                                <div class="tl-meta">
+                                    <strong>@item.Who</strong>
+                                    <span class="badge neutral">@(item.WhoIsEsyasoft ? "Esyasoft" : "Client")</span>
+                                    @if (item.Internal) { <span class="badge internal-badge">@Icons.Svg("lock", "ico ico-sm") Internal note</span> }
+                                    <small class="muted">@Fmt.Dt(item.When)</small>
+                                </div>
+                                <div class="prose">@item.Text</div>
+                                @if (item.Files.Count > 0)
+                                {
+                                    <ul class="filelist">
+                                        @foreach (var a in item.Files)
+                                        {
+                                            <li>@Icons.Svg("clip", "ico ico-sm") <a asp-action="Download" asp-route-id="@a.Id">@a.FileName</a> <small class="muted">@Fmt.Size(a.SizeBytes)</small></li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+                        </li>
+                    }
+                }
+            </ol>
+
+            @if (Model.CanComment)
+            {
+                <form method="post" asp-action="Comment" asp-route-id="@t.Id" enctype="multipart/form-data" class="comment-form" id="commentForm">
+                    <label class="field">Add a comment
+                        <textarea name="body" rows="3" required placeholder="@(isEsy ? "Write an update for the client, or switch to an internal note…" : "Write your reply…")"></textarea>
+                    </label>
+                    <div class="comment-actions">
+                        <label class="btn btn-sm file-btn">@Icons.Svg("clip", "ico ico-sm") Attach<input type="file" name="uploads" multiple hidden id="commentFiles" /></label>
+                        <span class="muted small" id="commentFileNames"></span>
+                        @if (isEsy)
+                        {
+                            <label class="check"><input type="checkbox" name="internalNote" value="true" id="internalToggle" /> Internal note <small class="muted">(not visible to client)</small></label>
+                        }
+                        <button class="btn btn-primary push-right" type="submit" id="commentSubmit">Post comment</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <p class="muted">This ticket is closed. @(Model.CanReopen ? "Use “Reopen” if the problem persists." : "")</p>
+            }
+        </div>
+    </div>
+
+    <aside class="detail-side">
+        <div class="card">
+            <h2 class="card-title sm caps">Details</h2>
+            <dl class="dl">
+                @if (isEsy) { <dt>Client</dt><dd>@t.Client.Name</dd> }
+                <dt>Reporter</dt><dd>@t.Reporter.FullName</dd>
+                @if (!string.IsNullOrWhiteSpace(t.ReporterPhone)) { <dt>Phone</dt><dd>@t.ReporterPhone</dd> }
+                <dt>Assignee</dt><dd>@(t.Assignee?.FullName ?? "Not yet assigned")</dd>
+                <dt>Environment</dt><dd>@t.Environment</dd>
+                <dt>Impact</dt><dd>@t.Severity</dd>
+                @if (!string.IsNullOrWhiteSpace(t.AffectedScope)) { <dt>Affected</dt><dd>@t.AffectedScope</dd> }
+                @if (!string.IsNullOrWhiteSpace(t.ProductVersion)) { <dt>Version</dt><dd>@t.ProductVersion</dd> }
+                @if (!string.IsNullOrWhiteSpace(t.ExternalRef)) { <dt>Your ref.</dt><dd>@t.ExternalRef</dd> }
+                @if (t.OccurredAt is not null) { <dt>Occurred</dt><dd>@Fmt.Dt(t.OccurredAt)</dd> }
+                <dt>Raised</dt><dd>@Fmt.Dt(t.CreatedAt)</dd>
+                <dt>Expected closure</dt><dd>@Fmt.D(t.ExpectedClosureDate)@(t.EcdChangeCount > 0 ? $" (revised ×{t.EcdChangeCount})" : "")</dd>
+                <dt>Updated</dt><dd>@Fmt.Dt(t.UpdatedAt)</dd>
+                @if (t.Status.IsOpen()) { <dt>Age</dt><dd>@Math.Floor((now - t.CreatedAt).TotalDays) days</dd> }
+                @if (t.ReopenCount > 0) { <dt>Reopened</dt><dd>@t.ReopenCount time(s)</dd> }
+                @if (!string.IsNullOrWhiteSpace(t.ParentTicketNumber)) { <dt>Duplicate of</dt><dd>@t.ParentTicketNumber</dd> }
+                @if (!string.IsNullOrWhiteSpace(t.CcEmails)) { <dt>Also notified</dt><dd>@t.CcEmails</dd> }
+            </dl>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title sm caps">@(isEsy ? "SLA" : "Target")</h2>
+            <dl class="dl">
+                @if (isEsy)
+                {
+                    <dt>First response due</dt><dd>@Fmt.Dt(t.FirstResponseDue)</dd>
+                    <dt>First response</dt><dd>@(t.FirstResponseAt is null ? "Pending" : Fmt.Dt(t.FirstResponseAt))@(Sla.FirstResponseBreached(t, now) ? " (late)" : "")</dd>
+                    <dt>Resolution due</dt><dd>@Fmt.Dt(t.ResolutionDue)</dd>
+                    <dt>State</dt><dd><partial name="_SlaBadge" model="Model.Sla" /></dd>
+                    @if (t.PausedAt is not null) { <dt>Paused since</dt><dd>@Fmt.Dt(t.PausedAt)</dd> }
+                }
+                else
+                {
+                    <dt>Target resolution</dt><dd>@(t.Status.IsOpen() ? Fmt.Dt(t.ResolutionDue) : "—")</dd>
+                    @if (t.PausedAt is not null) { <dt>Note</dt><dd>Clock paused while we wait for you</dd> }
+                }
+            </dl>
+        </div>
+
+        @{
+            var ecdLate = t.Status.IsOpen() && t.ExpectedClosureDate is DateTime ecdNow && ecdNow < now;
+            var netSlip = t.OriginalExpectedClosureDate is DateTime orig && t.ExpectedClosureDate is DateTime cur ? Fmt.DaysBetween(orig, cur) : 0;
+        }
+        <div class="card">
+            <h2 class="card-title sm caps">Expected closure date</h2>
+            <div class="ecd-main">
+                <span class="ecd-date @(ecdLate ? "late-text" : "")">@Fmt.D(t.ExpectedClosureDate)</span>
+                @if (t.EcdChangeCount > 0) { <span class="pill t-orange">Revised ×@t.EcdChangeCount</span> }
+            </div>
+            @if (ecdLate) { <p class="small late-text">This date has passed and the ticket is still open.</p> }
+            @if (t.EcdChangeCount > 0)
+            {
+                <p class="muted small">Originally @Fmt.D(t.OriginalExpectedClosureDate) · now @(netSlip >= 0 ? netSlip + " day(s) later" : -netSlip + " day(s) earlier")</p>
+            }
+            @if (Model.CanChangeEcd)
+            {
+                <form method="post" asp-action="ChangeExpectedClosure" asp-route-id="@t.Id" class="stack-sm">
+                    <label class="field">New expected closure date
+                        <input type="date" name="newDate" value="@Fmt.InputDate(t.ExpectedClosureDate)" min="@Fmt.InputDate(t.CreatedAt)" required />
+                    </label>
+                    <label class="field">Reason for change *
+                        <input name="reason" maxlength="500" required placeholder="Visible to the client" />
+                    </label>
+                    <button class="btn btn-block" type="submit">Update date</button>
+                </form>
+            }
+            @if (Model.EcdChanges.Count > 0)
+            {
+                <h3 class="mini">Change history</h3>
+                <ul class="history">
+                    @foreach (var c in Model.EcdChanges)
+                    {
+                        <li>
+                            <div>
+                                <strong>@(c.PreviousDate is null ? "Set to " + Fmt.D(c.NewDate) : Fmt.D(c.PreviousDate) + " → " + Fmt.D(c.NewDate))</strong>
+                                @if (c.PreviousDate is not null) { <span class="pill sm @(c.DaysShift > 0 ? "t-red" : "t-green")">@(c.DaysShift > 0 ? "+" : "")@c.DaysShift d</span> }
+                            </div>
+                            <div class="small">@c.Reason</div>
+                            <div class="small muted">@c.ChangedBy.FullName · @Fmt.Dt(c.ChangedAt)</div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        @if (isEsy)
+        {
+            <div class="card">
+                <h2 class="card-title sm caps">Manage</h2>
+
+                @if (Model.NextStatuses.Count > 0)
+                {
+                    <form method="post" asp-action="ChangeStatus" asp-route-id="@t.Id" class="stack-sm" id="statusForm">
+                        <label class="field">Change status to
+                            <select name="NewStatus" id="statusSelect" required>
+                                <option value="">Select…</option>
+                                @foreach (var s in Model.NextStatuses) { <option value="@s">@Fmt.Label(s)</option> }
+                            </select>
+                        </label>
+                        <div class="sf" data-for="Resolved">
+                            <label class="field">Resolution summary * <small class="hint">Visible to client</small>
+                                <textarea name="ResolutionSummary" rows="3"></textarea>
+                            </label>
+                            <label class="field">Root cause *
+                                <select name="RootCause"><option value="">Select…</option>@foreach (var r in Enum.GetValues<RootCause>()) { <option value="@r">@Fmt.Label(r)</option> }</select>
+                            </label>
+                            <label class="field">Resolution type *
+                                <select name="ResolutionType"><option value="">Select…</option>@foreach (var r in Enum.GetValues<ResolutionType>()) { <option value="@r">@Fmt.Label(r)</option> }</select>
+                            </label>
+                            <label class="field">Fixed in version
+                                <input name="FixedInVersion" maxlength="50" />
+                            </label>
+                        </div>
+                        <div class="sf" data-for="Duplicate">
+                            <label class="field">Duplicate of (ticket no.) *
+                                <input name="ParentTicketNumber" maxlength="60" placeholder="ESY-…" />
+                            </label>
+                        </div>
+                        <label class="field"><span id="remarkLabel">Remark</span>
+                            <textarea name="Remark" rows="3" placeholder="Required for Waiting for Client, On Hold, Rejected and Reopened"></textarea>
+                        </label>
+                        <label class="check"><input type="checkbox" name="RemarkInternal" value="true" /> Remark is internal only</label>
+                        <button class="btn btn-primary btn-block" type="submit">Update status</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="muted small">No further status changes are available to your role for @Fmt.Label(t.Status).</p>
+                }
+
+                <hr />
+                <form method="post" asp-action="Assign" asp-route-id="@t.Id" class="stack-sm">
+                    <label class="field">Assign to
+                        <select name="assigneeId">
+                            <option value="">Unassigned</option>
+                            @foreach (var e in Model.Engineers) { <option value="@e.Id" selected="@(t.AssigneeId == e.Id)">@e.FullName</option> }
+                        </select>
+                    </label>
+                    <button class="btn btn-block" type="submit">Save assignment</button>
+                </form>
+
+                <hr />
+                <form method="post" asp-action="ChangePriority" asp-route-id="@t.Id" class="stack-sm">
+                    <label class="field">Priority
+                        <select name="priority">
+                            @foreach (var p in Enum.GetValues<Priority>()) { <option value="@p" selected="@(t.Priority == p)">@Fmt.Pri(p)</option> }
+                        </select>
+                    </label>
+                    <label class="field">Reason *
+                        <input name="reason" maxlength="300" required />
+                    </label>
+                    <button class="btn btn-block" type="submit">Change priority</button>
+                </form>
+            </div>
+        }
+        else if (Model.CanConfirm || Model.CanReopen || Model.CanCancel)
+        {
+            <div class="card">
+                <h2 class="card-title sm caps">Your action</h2>
+                @if (Model.CanConfirm)
+                {
+                    <p class="small">Esyasoft has marked this ticket as resolved. Is the problem fixed?</p>
+                    <form method="post" asp-action="Confirm" asp-route-id="@t.Id" class="stack-sm">
+                        <label class="field">How was our service? <small class="hint">optional</small>
+                            <select name="rating">
+                                <option value="">—</option>
+                                <option value="5">5 – Excellent</option><option value="4">4 – Good</option><option value="3">3 – Okay</option>
+                                <option value="2">2 – Poor</option><option value="1">1 – Very poor</option>
+                            </select>
+                        </label>
+                        <label class="field">Feedback <small class="hint">optional</small><input name="feedback" maxlength="300" /></label>
+                        <button class="btn btn-accent btn-block" type="submit">Confirm &amp; close</button>
+                    </form>
+                    <hr />
+                }
+                @if (Model.CanReopen)
+                {
+                    <form method="post" asp-action="Reopen" asp-route-id="@t.Id" class="stack-sm">
+                        <label class="field">Problem not fixed? Tell us why *
+                            <textarea name="reason" rows="3" required></textarea>
+                        </label>
+                        <button class="btn btn-block" type="submit">Reopen ticket</button>
+                    </form>
+                }
+                @if (Model.CanCancel)
+                {
+                    <form method="post" asp-action="Cancel" asp-route-id="@t.Id">
+                        <button class="btn btn-danger btn-block" type="submit" data-confirm="Cancel this ticket?">Cancel ticket</button>
+                    </form>
+                }
+            </div>
+        }
+    </aside>
+</div>

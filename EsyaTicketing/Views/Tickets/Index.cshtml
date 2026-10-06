@@ -1,0 +1,132 @@
+@model TicketListVm
+@{
+    ViewData["Title"] = Model.Heading;
+    var q = Model.Query;
+    var isEsy = User.IsInRole(Roles.SupportEngineer) || User.IsInRole(Roles.ProductOwner) || User.IsInRole(Roles.EsyAdmin);
+    var now = DateTime.UtcNow;
+}
+<div class="page-head">
+    <h1>@Model.Heading</h1>
+    <div class="actions">
+        <a class="btn" asp-action="Export" asp-all-route-data="Model.RouteFor(1)">@Icons.Svg("download") Export CSV</a>
+        <a class="btn btn-accent" asp-action="Create">@Icons.Svg("plus") Raise Ticket</a>
+    </div>
+</div>
+
+<form class="filters card" method="get" asp-action="Index">
+    <input type="hidden" name="view" value="@q.View" />
+    <input type="hidden" name="ageMin" value="@q.AgeMin" />
+    <input type="hidden" name="ageMax" value="@q.AgeMax" />
+    <label class="grow">Search
+        <input type="search" name="q" value="@q.Q" placeholder="Ticket no., summary, description or comment" />
+    </label>
+    @if (isEsy)
+    {
+        <label>Client
+            <select name="clientId">
+                <option value="">All</option>
+                @foreach (var c in Model.Clients) { <option value="@c.Id" selected="@(q.ClientId == c.Id)">@c.Name</option> }
+            </select>
+        </label>
+    }
+    <label>Product
+        <select name="productId">
+            <option value="">All</option>
+            @foreach (var p in Model.Products) { <option value="@p.Id" selected="@(q.ProductId == p.Id)">@p.Name</option> }
+        </select>
+    </label>
+    <label>Category
+        <select name="type">
+            <option value="">All</option>
+            @foreach (var t in Enum.GetValues<TicketType>()) { <option value="@t" selected="@(q.Type == t)">@Fmt.Label(t)</option> }
+        </select>
+    </label>
+    <label>Status
+        <select name="status">
+            <option value="">All</option>
+            @foreach (var s in Enum.GetValues<TicketStatus>()) { <option value="@s" selected="@(q.Status == s)">@Fmt.Label(s)</option> }
+        </select>
+    </label>
+    <label>Priority
+        <select name="priority">
+            <option value="">All</option>
+            @foreach (var p in Enum.GetValues<Priority>()) { <option value="@p" selected="@(q.Priority == p)">@Fmt.Pri(p)</option> }
+        </select>
+    </label>
+    @if (isEsy)
+    {
+        <label>Assignee
+            <select name="assignee">
+                <option value="">Anyone</option>
+                <option value="me" selected="@(q.Assignee == "me")">Me</option>
+                <option value="none" selected="@(q.Assignee == "none")">Unassigned</option>
+                @foreach (var e in Model.Engineers) { <option value="@e.Id" selected="@(q.Assignee == e.Id.ToString())">@e.FullName</option> }
+            </select>
+        </label>
+    }
+    <label>Sort
+        <select name="sort">
+            <option value="">Recently updated</option>
+            <option value="created" selected="@(q.Sort == "created")">Newest first</option>
+            <option value="oldest" selected="@(q.Sort == "oldest")">Oldest first</option>
+            <option value="priority" selected="@(q.Sort == "priority")">Priority</option>
+            <option value="due" selected="@(q.Sort == "due")">SLA target date</option>
+            <option value="ecd" selected="@(q.Sort == "ecd")">Expected closure date</option>
+        </select>
+    </label>
+    <button class="btn btn-primary" type="submit">Filter</button>
+    <a class="btn" asp-action="Index">Clear</a>
+</form>
+
+@if (q.AgeMin is not null || q.AgeMax is not null)
+{
+    <p class="chip-line">Pending age filter:
+        <span class="pill t-navy">@(q.AgeMin ?? 0)@(q.AgeMax is null ? "+ days" : $"–{q.AgeMax} days")</span></p>
+}
+
+<div class="card flush">
+    @if (Model.Result.Items.Count == 0)
+    {
+        <p class="empty">No tickets match these filters.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+        <table class="tbl tbl-hover">
+            <thead>
+                <tr>
+                    <th>Ticket</th>@if (isEsy) { <th>Client</th> }<th>Product</th><th>Category</th><th>Summary</th>
+                    <th>Priority</th><th>Status</th>@if (isEsy) { <th>SLA</th><th>Assignee</th> }<th class="num">Age</th><th>Expected closure</th><th>Updated</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var t in Model.Result.Items)
+            {
+                <tr>
+                    <td class="nowrap"><a asp-action="Details" asp-route-id="@t.Id">@t.TicketNumber</a>@if (t.IsRestricted) { <span class="lock" title="Restricted (VAPT)">@Icons.Svg("lock", "ico ico-sm")</span> }</td>
+                    @if (isEsy) { <td>@t.Client.Name</td> }
+                    <td>@t.Product.Name</td>
+                    <td>@Fmt.Label(t.Type)</td>
+                    <td class="wrap"><a class="plain" asp-action="Details" asp-route-id="@t.Id">@t.Summary</a></td>
+                    <td><partial name="_PriorityBadge" model="t.Priority" /></td>
+                    <td><partial name="_StatusBadge" model="t.Status" /></td>
+                    @if (isEsy)
+                    {
+                        <td><partial name="_SlaBadge" model="Sla.State(t, now)" /></td>
+                        <td class="nowrap">@(t.Assignee?.FullName ?? "—")</td>
+                    }
+                    <td class="num">@(t.Status.IsOpen() ? Math.Floor((now - t.CreatedAt).TotalDays) + " d" : "—")</td>
+                    <td class="nowrap">
+                        @{ var late = t.Status.IsOpen() && t.ExpectedClosureDate is DateTime ecd && ecd < now; }
+                        <span class="@(late ? "late-text" : "")">@Fmt.D(t.ExpectedClosureDate)</span>
+                        @if (t.EcdChangeCount > 0) { <span class="pill sm t-orange" title="Expected closure date revised @t.EcdChangeCount time(s)">×@t.EcdChangeCount</span> }
+                    </td>
+                    <td class="nowrap muted">@Fmt.Age(t.UpdatedAt)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        </div>
+        <partial name="_Pager" model="Model" />
+    }
+</div>

@@ -1,0 +1,35 @@
+@model List<UserListItem>
+@{
+    ViewData["Title"] = "Users";
+}
+<div class="page-head">
+    <h1>@(User.IsInRole(Roles.EsyAdmin) ? "Users" : "Our Team")</h1>
+    <div class="actions"><a class="btn btn-accent" asp-action="UserForm">@Icons.Svg("plus") Add user</a></div>
+</div>
+<div class="card flush">
+    <div class="table-wrap">
+    <table class="tbl tbl-hover">
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Organisation</th><th>VAPT</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var i in Model)
+        {
+            var u = i.User;
+            <tr>
+                <td>@u.FullName</td>
+                <td>@u.Email</td>
+                <td>@Fmt.RoleLabel(i.Role)</td>
+                <td>@(u.Client?.Name ?? "Esyasoft")</td>
+                <td>@(u.CanAccessVapt ? "Yes" : "—")</td>
+                <td><span class="pill @(u.IsActive ? "t-green" : "t-grey")">@(u.IsActive ? "Active" : "Disabled")</span></td>
+                <td class="num nowrap">
+                    <a asp-action="UserForm" asp-route-id="@u.Id">Edit</a>
+                    <form method="post" asp-action="ResetPassword" asp-route-id="@u.Id" class="inline">
+                        <button class="linklike" type="submit" data-confirm="Reset the password for @u.FullName? A new temporary password will be shown once.">Reset password</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+</div>

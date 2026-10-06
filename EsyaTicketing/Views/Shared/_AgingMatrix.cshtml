@@ -1,0 +1,28 @@
+@model AgingMatrixVm
+@if (Model.Rows.Count == 0)
+{
+    <p class="empty">Nothing pending.</p>
+}
+else
+{
+    <div class="table-wrap">
+    <table class="cat-table">
+        <thead>
+            <tr><th>@Model.FirstColumn</th>@foreach (var b in Model.Buckets) { <th>@b.Label</th> }<th>Total</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var r in Model.Rows)
+        {
+            <tr>
+                <td>@r.Label</td>
+                @for (var i = 0; i < r.Cells.Length; i++)
+                {
+                    <td><span class="pill @(r.Cells[i] == 0 ? "t-grey dim" : i >= 3 ? "t-red" : i == 2 ? "t-yellow" : "t-green")">@Fmt.Num(r.Cells[i])</span></td>
+                }
+                <td><span class="pill t-navy">@Fmt.Num(r.Total)</span></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+}

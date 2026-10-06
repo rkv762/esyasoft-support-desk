@@ -1,0 +1,101 @@
+@model CreateTicketPageVm
+@{
+    ViewData["Title"] = "Raise a Ticket";
+    var f = Model.Form;
+    var isEsy = User.IsInRole(Roles.SupportEngineer) || User.IsInRole(Roles.ProductOwner) || User.IsInRole(Roles.EsyAdmin);
+}
+<div class="page-head">
+    <h1>Raise a Ticket</h1>
+    <p class="muted">Tell us what's wrong or what you need. The Esyasoft team is notified immediately.</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" asp-action="Create" id="ticketForm" class="stack" novalidate>
+    <div asp-validation-summary="All" class="alert alert-err"></div>
+
+    <div class="card">
+        <h2 class="card-title sm caps">1 · What is it about?</h2>
+        <div class="form-grid">
+            @if (isEsy)
+            {
+                <label class="field">Client (raising on behalf of) *
+                    <select name="ClientId" id="clientSelect" required>
+                        <option value="">Select client…</option>
+                        @foreach (var c in Model.Clients) { <option value="@c.Id" selected="@(f.ClientId == c.Id)">@c.Name</option> }
+                    </select>
+                </label>
+            }
+            <label class="field">Product *
+                <select name="ProductId" id="productSelect" required>
+                    <option value="">Select product…</option>
+                    @foreach (var p in Model.Products) { <option value="@p.Id" data-code="@p.Code" selected="@(f.ProductId == p.Id)">@p.Name</option> }
+                </select>
+            </label>
+            <label class="field">Module
+                <select name="ModuleId" id="moduleSelect">
+                    <option value="">Not sure / general</option>
+                    @foreach (var p in Model.Products)
+                    {
+                        foreach (var m in p.Modules)
+                        {
+                            <option value="@m.Id" data-product="@p.Id" selected="@(f.ModuleId == m.Id)">@m.Name</option>
+                        }
+                    }
+                </select>
+            </label>
+            <label class="field">Category *
+                <select name="Type">
+                    @foreach (var t in Enum.GetValues<TicketType>()) { <option value="@t" selected="@(f.Type == t)">@Fmt.Label(t)</option> }
+                </select>
+            </label>
+            <label class="field">Environment
+                <select name="Environment">
+                    @foreach (var e in Enum.GetValues<TicketEnvironment>()) { <option value="@e" selected="@(f.Environment == e)">@e</option> }
+                </select>
+            </label>
+            <label class="field">Priority *
+                <select name="Priority" id="prioritySelect">
+                    <option value="P1" selected="@(f.Priority == Priority.P1)">P1 · Critical – production down / data not flowing</option>
+                    <option value="P2" selected="@(f.Priority == Priority.P2)">P2 · High – major function degraded, no workaround</option>
+                    <option value="P3" selected="@(f.Priority == Priority.P3)">P3 · Medium – impaired, workaround exists</option>
+                    <option value="P4" selected="@(f.Priority == Priority.P4)">P4 · Low – minor / cosmetic / query</option>
+                </select>
+                <small class="hint" id="priorityHint"></small>
+            </label>
+        </div>
+
+        <label class="field">Summary * <small class="hint">One line, max 150 characters</small>
+            <input name="Summary" id="summaryInput" maxlength="150" value="@f.Summary" required placeholder="e.g. Relay disconnect command failing for DCU 4471" />
+        </label>
+        <div id="similarBox" class="similar" hidden>
+            <strong>Similar open tickets</strong> – is yours already reported?
+            <ul id="similarList"></ul>
+        </div>
+
+        <label class="field">Description *
+            <textarea name="Description" rows="6" required placeholder="What happened? What impact does it have?">@f.Description</textarea>
+        </label>
+    </div>
+
+    <div class="card">
+        <h2 class="card-title sm caps">2 · Contact &amp; attachments</h2>
+        <div class="form-grid">
+            <label class="field">Contact phone
+                <input name="ReporterPhone" maxlength="30" value="@f.ReporterPhone" />
+            </label>
+            <label class="field">Also notify (emails, comma separated)
+                <input name="CcEmails" maxlength="500" value="@f.CcEmails" />
+            </label>
+        </div>
+        <label class="dropzone" id="dropzone">
+            @Icons.Svg("clip")
+            <span><strong>Attach screenshots, logs or documents</strong><br /><small class="muted">PNG, JPG, PDF, CSV, XLSX, DOCX, LOG, ZIP, MP4 · up to 25 MB each · max 10 files</small></span>
+            <input type="file" name="uploads" id="fileInput" multiple />
+        </label>
+        <ul class="filelist" id="fileList"></ul>
+    </div>
+
+    <div class="form-actions">
+        <button class="btn btn-primary btn-lg" type="submit">Submit ticket</button>
+        <a class="btn btn-lg" asp-action="Index">Cancel</a>
+    </div>
+</form>

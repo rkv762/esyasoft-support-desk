@@ -1,0 +1,89 @@
+@inject ICurrentUser Me
+@{
+    var controller = (string?)ViewContext.RouteData.Values["controller"] ?? "";
+    var action = (string?)ViewContext.RouteData.Values["action"] ?? "";
+    string Active(string c, string? a = null) => controller == c && (a is null || action == a) ? "active" : "";
+
+    var role = User.Claims.Where(c => c.Type == System.Security.Claims.ClaimTypes.Role).Select(c => c.Value).FirstOrDefault() ?? "";
+    var isEsy = Me.IsEsyasoft;
+    var isEsyAdmin = Me.IsInRole(Roles.EsyAdmin);
+    var canManageUsers = isEsyAdmin || Me.IsInRole(Roles.ClientAdmin);
+    var title = ViewData["Title"] as string;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(string.IsNullOrEmpty(title) ? "Esyasoft Support Desk" : title + " · Esyasoft Support Desk")</title>
+    <link rel="icon" type="image/png" href="~/img/favicon.png" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <header class="topbar">
+        <a class="brand" asp-controller="Home" asp-action="Index" title="Esyasoft Support Desk">
+            <img src="~/img/esyasoft-logo.png" alt="Esyasoft" />
+            <span class="brand-sub">Support Desk</span>
+        </a>
+        <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="topnav">@Icons.Svg("menu")</button>
+        <nav class="topnav" id="topnav" aria-label="Main">
+            <a class="nav-link @Active("Home")" asp-controller="Home" asp-action="Index">@Icons.Svg("doc") Dashboard</a>
+            <a class="nav-link @Active("Tickets", "Index")" asp-controller="Tickets" asp-action="Index">@Icons.Svg("doc") Tickets</a>
+            <a class="nav-link @Active("Tickets", "Create")" asp-controller="Tickets" asp-action="Create">@Icons.Svg("doc") Raise Ticket</a>
+            @if (isEsyAdmin)
+            {
+                <div class="nav-drop @Active("Admin")">
+                    <button type="button" class="nav-link" aria-haspopup="true">@Icons.Svg("doc") Admin @Icons.Svg("caret", "ico ico-sm")</button>
+                    <div class="drop-menu">
+                        <a asp-controller="Admin" asp-action="Clients">Clients</a>
+                        <a asp-controller="Admin" asp-action="Users">Users</a>
+                        <a asp-controller="Admin" asp-action="Sla">SLA Policy</a>
+                        <a asp-controller="Admin" asp-action="Catalog">Products &amp; Modules</a>
+                        <a asp-controller="Admin" asp-action="Audit">Audit Log</a>
+                    </div>
+                </div>
+            }
+            else if (canManageUsers)
+            {
+                <a class="nav-link @Active("Admin")" asp-controller="Admin" asp-action="Users">@Icons.Svg("doc") Our Team</a>
+            }
+        </nav>
+        <div class="userbox">
+            <span class="avatar" aria-hidden="true">@Fmt.Initials(Me.Name)</span>
+            <div class="usertext">
+                <div class="hello">Hello, <strong>@Me.Name</strong> [@Fmt.RoleLabel(role)]</div>
+                <div class="clock" id="clock" data-start="@Fmt.NowStamp()">@Fmt.NowStamp()</div>
+            </div>
+            <form asp-controller="Account" asp-action="Logout" method="post">
+                <button class="icon-btn" type="submit" title="Sign out" aria-label="Sign out">@Icons.Svg("logout")</button>
+            </form>
+        </div>
+    </header>
+
+    @RenderSection("Tabs", required: false)
+}
+
+<main class="page" id="main">
+    @if (TempData["Success"] is string ok)
+    {
+        <div class="alert alert-ok" role="status">@ok</div>
+    }
+    @if (TempData["Error"] is string err)
+    {
+        <div class="alert alert-err" role="alert">@err</div>
+    }
+    @RenderBody()
+</main>
+
+<footer class="foot">
+    <span class="foot-spacer"></span>
+    <span class="foot-text"><a href="https://www.esyasoft.com" target="_blank" rel="noopener noreferrer">Esyasoft Technologies</a> &copy; @DateTime.Now.Year</span>
+    <span class="foot-logo"><img src="~/img/esyasoft-logo.png" alt="" /></span>
+</footer>
+
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

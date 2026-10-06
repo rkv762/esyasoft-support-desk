@@ -1,0 +1,41 @@
+@model LineChartVm
+@{
+    const double W = 800, H = 320, L = 56, Rm = 24, T = 18, B = 40;
+    var pw = W - L - Rm;
+    var ph = H - T - B;
+    var n = Model.Labels.Count;
+    var maxVal = Model.Series.Count == 0 ? 0 : Model.Series.Max(s => s.Values.Length == 0 ? 0 : s.Values.Max());
+    var (niceMax, step) = ChartMath.NiceScale(Math.Max(maxVal, 1));
+    var tickCount = (int)Math.Round(niceMax / step);
+    double X(int i) => n <= 1 ? L + pw / 2 : L + i * pw / (n - 1);
+    double Y(double v) => T + ph - v / niceMax * ph;
+}
+<div class="legend">
+    @foreach (var s in Model.Series)
+    {
+        <span class="legend-item"><i class="t-@s.Tone swatch"></i>@s.Name</span>
+    }
+</div>
+<svg class="chart" viewBox="0 0 @W @H" role="img" aria-label="Trend of @string.Join(", ", Model.Series.Select(s => s.Name)) over the last @n days">
+    @for (var i = 0; i <= tickCount; i++)
+    {
+        var v = i * step;
+        <line class="gl" x1="@ChartMath.N(L)" x2="@ChartMath.N(L + pw)" y1="@ChartMath.N(Y(v))" y2="@ChartMath.N(Y(v))" />
+        @Html.Raw(ChartMath.Text("axis", L - 8, Y(v) + 4, v.ToString("N0"), "end"))
+    }
+    @for (var i = 0; i < n; i += 5)
+    {
+        <line class="gl" x1="@ChartMath.N(X(i))" x2="@ChartMath.N(X(i))" y1="@ChartMath.N(T)" y2="@ChartMath.N(T + ph)" />
+        @Html.Raw(ChartMath.Text("axis", X(i), T + ph + 22, Model.Labels[i], "middle"))
+    }
+    @foreach (var s in Model.Series)
+    {
+        var pts = s.Values.Select((v, i) => (X: X(i), Y: Y(v))).ToList();
+        <path class="t-@s.Tone strokec line" fill="none" d="@ChartMath.SmoothPath(pts, T, T + ph)" />
+        @for (var i = 0; i < pts.Count; i++)
+        {
+            if (s.Values[i] == 0) { continue; }
+            <circle class="t-@s.Tone fillc" cx="@ChartMath.N(pts[i].X)" cy="@ChartMath.N(pts[i].Y)" r="3"><title>@s.Name, @Model.Labels[i]: @s.Values[i]</title></circle>
+        }
+    }
+</svg>

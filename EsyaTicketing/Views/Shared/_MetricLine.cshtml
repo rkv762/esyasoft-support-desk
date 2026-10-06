@@ -1,0 +1,19 @@
+@model MetricLine
+@{
+    var pct = Model.Den == 0 ? 0 : Math.Min(100, Model.Num * 100.0 / Model.Den);
+}
+<div class="mline t-@Model.Tone">
+    <div class="mline-label">@Model.Label</div>
+    <div class="mline-val">
+        @if (Model.View is not null)
+        {
+            <a asp-controller="Tickets" asp-action="Index" asp-route-view="@Model.View">@Fmt.Num(Model.Num) / @Fmt.Num(Model.Den)</a>
+        }
+        else
+        {
+            <span>@Fmt.Num(Model.Num) / @Fmt.Num(Model.Den)</span>
+        }
+        <small>@Fmt.Pct(Math.Round(pct, 1))</small>
+    </div>
+    <div class="mline-bar" role="img" aria-label="@Fmt.Pct(Math.Round(pct, 1))"><span style="width:@ChartMath.N(pct)%"></span></div>
+</div>

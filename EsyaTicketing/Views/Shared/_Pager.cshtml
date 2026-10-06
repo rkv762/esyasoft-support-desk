@@ -1,0 +1,20 @@
+@model TicketListVm
+@{
+    var pager = Model.Result;
+    var from = pager.Total == 0 ? 0 : (pager.Page - 1) * pager.PageSize + 1;
+    var to = Math.Min(pager.Total, pager.Page * pager.PageSize);
+}
+<div class="pager">
+    <span class="muted">Showing @from–@to of @Fmt.Num(pager.Total)</span>
+    <span class="pager-links">
+        @if (pager.Page > 1)
+        {
+            <a class="btn btn-sm" asp-action="Index" asp-all-route-data="Model.RouteFor(pager.Page - 1)">‹ Prev</a>
+        }
+        <span class="pager-cur">Page @pager.Page of @pager.Pages</span>
+        @if (pager.Page < pager.Pages)
+        {
+            <a class="btn btn-sm" asp-action="Index" asp-all-route-data="Model.RouteFor(pager.Page + 1)">Next ›</a>
+        }
+    </span>
+</div>

@@ -1,0 +1,45 @@
+@model UserFormVm
+@{
+    ViewData["Title"] = Model.Id is null ? "Add user" : "Edit user";
+    var clients = (List<Client>)ViewBag.Clients;
+    var roles = (string[])ViewBag.Roles;
+    var clientSide = User.IsInRole(Roles.ClientAdmin);
+}
+<div class="page-head"><h1>@ViewData["Title"]</h1></div>
+<form method="post" asp-action="UserForm" class="card stack narrow">
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="All" class="alert alert-err"></div>
+    <label class="field">Full name *<input asp-for="FullName" maxlength="150" required /></label>
+    <label class="field">Email * <small class="hint">Also the sign-in name</small>
+        <input asp-for="Email" type="email" required readonly="@(Model.Id is not null)" />
+    </label>
+    <label class="field">Phone<input asp-for="Phone" maxlength="30" /></label>
+    <label class="field">Designation<input asp-for="Designation" maxlength="100" /></label>
+    <label class="field">Role *
+        <select asp-for="Role">
+            @foreach (var r in roles) { <option value="@r" selected="@(Model.Role == r)">@Fmt.RoleLabel(r)</option> }
+        </select>
+    </label>
+    @if (!clientSide)
+    {
+        <label class="field">Client <small class="hint">Required for Client User / Client Admin</small>
+            <select asp-for="ClientId">
+                <option value="">— none (Esyasoft staff) —</option>
+                @foreach (var c in clients) { <option value="@c.Id" selected="@(Model.ClientId == c.Id)">@c.Name</option> }
+            </select>
+        </label>
+    }
+    <label class="check"><input asp-for="CanAccessVapt" type="checkbox" /> Can see VAPT tickets <small class="muted">(restricted product)</small></label>
+    @if (Model.Id is not null)
+    {
+        <label class="check"><input asp-for="IsActive" type="checkbox" /> Active</label>
+    }
+    @if (Model.Id is null)
+    {
+        <p class="muted small">A temporary password is generated and shown once after saving. The user must change it at first sign-in.</p>
+    }
+    <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn" asp-action="Users">Cancel</a>
+    </div>
+</form>

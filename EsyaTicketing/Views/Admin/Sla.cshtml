@@ -1,0 +1,28 @@
+@model SlaEditVm
+@{
+    ViewData["Title"] = "SLA Policy";
+}
+<div class="page-head">
+    <h1>SLA Policy</h1>
+    <p class="muted">Targets are in calendar minutes and pause while a ticket is Waiting for Client or On Hold.</p>
+</div>
+<form method="post" asp-action="Sla" class="card stack narrow">
+    <div asp-validation-summary="All" class="alert alert-err"></div>
+    <table class="tbl">
+        <thead><tr><th>Priority</th><th>First response (min)</th><th>Resolution (min)</th></tr></thead>
+        <tbody>
+        @for (var i = 0; i < Model.Rows.Count; i++)
+        {
+            <tr>
+                <td>
+                    <input type="hidden" asp-for="Rows[i].Priority" />
+                    <partial name="_PriorityBadge" model="Model.Rows[i].Priority" />
+                </td>
+                <td><input asp-for="Rows[i].FirstResponseMinutes" type="number" min="1" /></td>
+                <td><input asp-for="Rows[i].ResolutionMinutes" type="number" min="1" /></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save SLA policy</button></div>
+</form>

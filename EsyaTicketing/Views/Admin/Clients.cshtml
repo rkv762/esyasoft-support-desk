@@ -1,0 +1,28 @@
+@model List<Client>
+@{
+    ViewData["Title"] = "Clients";
+}
+<div class="page-head">
+    <h1>Clients</h1>
+    <div class="actions"><a class="btn btn-accent" asp-action="ClientForm">@Icons.Svg("plus") Add client</a></div>
+</div>
+<div class="card flush">
+    <div class="table-wrap">
+    <table class="tbl tbl-hover">
+        <thead><tr><th>Name</th><th>Code</th><th>Contact</th><th class="num">Users</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td>@c.Name</td>
+                <td class="mono">@c.Code</td>
+                <td>@c.ContactEmail</td>
+                <td class="num">@c.Users.Count</td>
+                <td><span class="pill @(c.IsActive ? "t-green" : "t-grey")">@(c.IsActive ? "Active" : "Inactive")</span></td>
+                <td class="num"><a asp-action="ClientForm" asp-route-id="@c.Id">Edit</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+</div>

@@ -1,0 +1,17 @@
+@model ClientFormVm
+@{
+    ViewData["Title"] = Model.Id is null ? "Add client" : "Edit client";
+}
+<div class="page-head"><h1>@ViewData["Title"]</h1></div>
+<form method="post" asp-action="ClientForm" class="card stack narrow">
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="All" class="alert alert-err"></div>
+    <label class="field">Client name *<input asp-for="Name" maxlength="150" required /></label>
+    <label class="field">Client code * <small class="hint">Used in ticket numbers, e.g. TPDDL</small><input asp-for="Code" maxlength="12" required /></label>
+    <label class="field">Contact email<input asp-for="ContactEmail" type="email" /></label>
+    <label class="check"><input asp-for="IsActive" type="checkbox" /> Active (inactive clients cannot sign in)</label>
+    <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <a class="btn" asp-action="Clients">Cancel</a>
+    </div>
+</form>
